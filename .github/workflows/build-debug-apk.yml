@@ -53,7 +53,10 @@ jobs:
       - name: Report build failure
         if: failure() && steps.gradle-build.outcome == 'failure'
         run: |
-          grep -E "^(FAILURE:|\* What went wrong:|Execution failed for task|e: |Caused by:)|FAILED|: error:|Could not |A problem occurred|No such file" build.log | tail -20 | while IFS= read -r line; do
+          {
+            grep -A8 "CMake Error" build.log | head -20
+            grep -E "^(FAILURE:|\* What went wrong:|Execution failed for task|e: |Caused by:)|FAILED|error:|Could not |A problem occurred|No such file" build.log | tail -15
+          } | while IFS= read -r line; do
             line="${line//$'\r'/}"
             line="${line//'%'/'%25'}"
             printf '::error::%s\n' "${line:0:300}"
