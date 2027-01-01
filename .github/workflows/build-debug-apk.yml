@@ -41,6 +41,13 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
+      - name: Inject dummy credentials
+        run: |
+          cat <<EOF > local.properties
+          POSTHOG_API_KEY=dummy
+          POSTHOG_HOST=https://us.i.posthog.com
+          EOF
+
       - name: Build modern debug APK
         run: |
           ./gradlew -Pkotlin.daemon.jvmargs=-Xmx4g :app:assembleModernDebug --stacktrace
@@ -58,10 +65,10 @@ jobs:
           if [ -n "$APKSIGNER" ]; then
             "$APKSIGNER" verify --print-certs staged/mimi-debug.apk
           else
-            echo "apksigner not found; skipping signature verification"
+            echo "apksigner not found; skipping apksigner verification"
           fi
-          echo "Certificate (SHA-256):"
-          keytool -printcert -jarfile staged/mimi-debug.apk | grep -E "Owner:|Issuer:|Serial number:|Valid from:|Signature algorithm:"
+          echo "Certificate:"
+          keytool -printcert -jarfile staged/mimi-debug.apk | grep -E "Owner:|Issuer:|Serial number:|Valid from:|Signature algorithm:" || true
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
