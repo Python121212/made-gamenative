@@ -45,8 +45,19 @@ jobs:
           EOF
 
       - name: Build modern debug APK
+        id: gradle-build
         run: |
-          ./gradlew -Pkotlin.daemon.jvmargs=-Xmx4g :app:assembleModernDebug --stacktrace
+          set -o pipefail
+          ./gradlew -Pkotlin.daemon.jvmargs=-Xmx4g :app:assembleModernDebug --stacktrace 2>&1 | tee build.log
+
+      - name: Report build failure
+        if: failure() && steps.gradle-build.outcome == 'failure'
+        run: |
+          grep -E "^(FAILURE:|> |e: |Caused by:|Execution failed|\* What went wrong:)" build.log | head -12 | while IFS= read -r line; do
+            line="${line//$'\r'/}"
+            line="${line//'%'/'%25'}"
+            printf '::error::%s\n' "${line:0:300}"
+          done || true
 
       - name: Stage APK
         run: |
