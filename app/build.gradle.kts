@@ -20,6 +20,15 @@ val keystoreProperties: Properties? = if (keystorePropertiesFile.exists()) {
     }
 } else null
 
+// Bundled development signing key. Environment variables below take precedence so CI can
+// sign with a different key (e.g. a production keystore from secrets) without editing this file.
+val mimiSigningPropertiesFile = rootProject.file("app/signing/signing.properties")
+val mimiSigningProperties: Properties? = if (mimiSigningPropertiesFile.exists()) {
+    Properties().apply {
+        load(FileInputStream(mimiSigningPropertiesFile))
+    }
+} else null
+
 // Add PostHog API key and host as build-time variables
 val posthogApiKey: String = project.findProperty("POSTHOG_API_KEY") as String? ?: System.getenv("POSTHOG_API_KEY") ?: ""
 val posthogHost: String = project.findProperty("POSTHOG_HOST") as String? ?: System.getenv("POSTHOG_HOST") ?: "https://us.i.posthog.com"
@@ -61,6 +70,24 @@ android {
                 keyAlias = keystoreProperties["keyAlias"].toString()
                 keyPassword = keystoreProperties["keyPassword"].toString()
             }
+        }
+        create("mimiDev") {
+            val envStorePath = System.getenv("ANDROID_KEYSTORE_PATH")
+            storeFile = if (!envStorePath.isNullOrEmpty()) {
+                rootProject.file(envStorePath)
+            } else {
+                rootProject.file("app/signing/mimi-dev.p12")
+            }
+            storeType = System.getenv("ANDROID_KEYSTORE_TYPE") ?: "PKCS12"
+            storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
+                ?: mimiSigningProperties?.getProperty("storePassword")
+                ?: "mimi-dev-password"
+            keyAlias = System.getenv("ANDROID_KEY_ALIAS")
+                ?: mimiSigningProperties?.getProperty("keyAlias")
+                ?: "mimi-dev"
+            keyPassword = System.getenv("ANDROID_KEY_PASSWORD")
+                ?: mimiSigningProperties?.getProperty("keyPassword")
+                ?: "mimi-dev-password"
         }
     }
 
@@ -173,12 +200,12 @@ android {
             isDebuggable = true
             isMinifyEnabled = false
             isShrinkResources = false
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName("mimiDev")
         }
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName("mimiDev")
         }
         create("release-signed") {
             isMinifyEnabled = true
